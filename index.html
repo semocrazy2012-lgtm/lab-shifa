@@ -2124,6 +2124,39 @@
       `;
     }
 
+
+    function levDist(a,b){
+      const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+      let prev=Array.from({length:n+1},(_,i)=>i), cur=new Array(n+1);
+      for(let i=1;i<=m;i++){cur[0]=i;for(let j=1;j<=n;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));} [prev,cur]=[cur,prev];}
+      return prev[n];
+    }
+    function getSuggestions(){
+      const q=normalizeSearch(searchQuery).replace(/\s+/g,'');
+      if(q.length<2) return [];
+      const scored=[];
+      for(const test of getAllTests()){
+        const cands=[test.name,test.ar,...(test.abbr||[]).map(x=>String(x).split('=')[0])].filter(Boolean);
+        let best=999,bestWord='';
+        for(const c of cands){
+          const words=normalizeSearch(c).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+          words.push(normalizeSearch(c).replace(/\s+/g,''));
+          for(const w of words){
+            if(!w) continue;
+            let d=levDist(q,w);
+            if(w.startsWith(q)||q.startsWith(w)) d=Math.min(d,Math.abs(w.length-q.length));
+            // common Arabic letter confusions get a bonus
+            const swap=s=>s.replace(/س/g,'ص').replace(/ز/g,'ذ').replace(/ت/g,'ط').replace(/د/g,'ض').replace(/ق/g,'ك').replace(/ث/g,'س');
+            d=Math.min(d,levDist(swap(q),swap(w)));
+            if(d<best){best=d;bestWord=w;}
+          }
+        }
+        const limit=q.length<=3?1:q.length<=5?2:3;
+        if(best<=limit) scored.push({test,score:best});
+      }
+      return scored.sort((a,b)=>a.score-b.score).slice(0,6).map(x=>x.test);
+    }
+
     function renderCards() {
       const filtered = filterTests();
       const all = getAllTests();
@@ -2151,7 +2184,7 @@
           <div class="empty-state">
             <div style="font-size:38px;">🔎</div>
             <h3>لا توجد تحاليل مطابقة</h3>
-            <p>جرب تكتب الاختصار بالإنجليزي أو جزء من الاسم بالعربي، أو امسح الفلاتر.</p>
+            ${getSuggestions().length ? `<p style="font-weight:700;color:var(--primary,#0e7569)">هل تقصد؟</p><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0">${getSuggestions().map(s=>`<button type="button" class="suggest-chip" data-suggest="${escapeHtml(s.name)}" style="padding:10px 14px;border-radius:999px;border:1.5px solid #0e7569;background:#e6f4f1;font-weight:700;cursor:pointer">${escapeHtml(s.name)} — ${escapeHtml(s.ar||'')}</button>`).join('')}</div>` : '<p>جرب تكتب الاختصار بالإنجليزي أو جزء من الاسم بالعربي، أو امسح الفلاتر.</p>'}
             <button type="button" class="btn-primary" id="btn-reset-filters">إظهار كل التحاليل</button>
           </div>
         `;
@@ -2166,6 +2199,7 @@
           visibleCount = PAGE_SIZE;
           renderAll();
         };
+        listEl.querySelectorAll('[data-suggest]').forEach(btn=>{btn.onclick=()=>{searchQuery=btn.dataset.suggest;document.getElementById('search-input').value=searchQuery;document.getElementById('search-clear').classList.add('visible');visibleCount=PAGE_SIZE;renderAll();};});
         return;
       }
 
