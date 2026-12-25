@@ -1,0 +1,21 @@
+{
+  "name": "معمل الشفاء — دليل تحاليل الريسبشن",
+  "short_name": "معمل الشفاء",
+  "description": "ابحث عن التحليل، نوع الأنبوبة، الصيام، العينة، ومدة النتيجة مع حماية بكلمة مرور.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#eef4f1",
+  "theme_color": "#0e7569",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
