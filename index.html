@@ -1547,10 +1547,6 @@
         <button type="button" id="load-more-btn" class="load-more-btn"></button>
       </div>
     </main>
-
-    <footer class="site-footer">
-      <p>المدة تقريبية وبتختلف حسب المعمل، أكدها من معملك. الأنبوبة والصيام حسب نظام معملك، اتأكد من الفني لو مختلف. ده للريسبشن بس، مش لتفسير النتائج.</p>
-    </footer>
   </div>
 
   <!-- ================= TUBE GUIDE MODAL ================= -->
@@ -2132,26 +2128,26 @@
       return prev[n];
     }
     function getSuggestions(){
-      const q=normalizeSearch(searchQuery).replace(/\s+/g,'');
+      const canon=s=>normalizeSearch(s).replace(/\s+/g,'').replace(/^ال/,'').replace(/ph/g,'f').replace(/p/g,'b').replace(/v/g,'f').replace(/c/g,'k').replace(/q/g,'k').replace(/x/g,'ks').replace(/س/g,'ص').replace(/ز/g,'ذ').replace(/ت/g,'ط').replace(/د/g,'ض').replace(/ق/g,'ك').replace(/ث/g,'س');
+      const q=canon(searchQuery);
       if(q.length<2) return [];
       const scored=[];
       for(const test of getAllTests()){
-        const cands=[test.name,test.ar,...(test.abbr||[]).map(x=>String(x).split('=')[0])].filter(Boolean);
-        let best=999,bestWord='';
+        const cands=[test.name,test.ar,...(test.abbr||[]).map(x=>String(x).split('=')[0]),...(test.panel||[]).flatMap(x=>[x.en,x.ar])].filter(Boolean);
+        let best=999;
         for(const c of cands){
           const words=normalizeSearch(c).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
           words.push(normalizeSearch(c).replace(/\s+/g,''));
-          for(const w of words){
-            if(!w) continue;
+          for(const w0 of words){
+            const w=canon(w0); if(!w) continue;
             let d=levDist(q,w);
             if(w.startsWith(q)||q.startsWith(w)) d=Math.min(d,Math.abs(w.length-q.length));
-            // common Arabic letter confusions get a bonus
-            const swap=s=>s.replace(/س/g,'ص').replace(/ز/g,'ذ').replace(/ت/g,'ط').replace(/د/g,'ض').replace(/ق/g,'ك').replace(/ث/g,'س');
-            d=Math.min(d,levDist(swap(q),swap(w)));
-            if(d<best){best=d;bestWord=w;}
+            if(w.slice(0,2)===q.slice(0,2)) d=Math.max(0,d-1);
+            if(w[0]===q[0]) d=Math.max(0,d-0.5);
+            if(d<best) best=d;
           }
         }
-        const limit=q.length<=3?1:q.length<=5?2:3;
+        const limit=q.length<=2?1.5:q.length<=4?2.5:q.length<=6?3.5:4.5;
         if(best<=limit) scored.push({test,score:best});
       }
       return scored.sort((a,b)=>a.score-b.score).slice(0,6).map(x=>x.test);
@@ -2204,7 +2200,10 @@
       }
 
       const slice = filtered.slice(0, visibleCount);
-      listEl.innerHTML = slice.map(renderCard).join("");
+      const sugg = searchQuery.trim() ? getSuggestions().filter(s=>normalizeSearch(s.name)!==normalizeSearch(searchQuery)) : [];
+      const suggHtml = sugg.length ? `<div style="background:#e6f4f1;border:1.5px solid #0e7569;border-radius:16px;padding:12px;margin-bottom:12px;text-align:center"><div style="font-weight:800;color:#0e7569;margin-bottom:8px">هل تقصد؟</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${sugg.map(s=>`<button type="button" data-suggest="${escapeHtml(s.name)}" style="padding:10px 14px;border-radius:999px;border:1.5px solid #0e7569;background:#fff;font-weight:700;cursor:pointer">${escapeHtml(s.name)} — ${escapeHtml(s.ar||'')}</button>`).join('')}</div></div>` : '';
+      listEl.innerHTML = suggHtml + slice.map(renderCard).join("");
+      listEl.querySelectorAll('[data-suggest]').forEach(btn=>{btn.onclick=()=>{searchQuery=btn.dataset.suggest;document.getElementById('search-input').value=searchQuery;visibleCount=PAGE_SIZE;renderAll();};});
 
       const remaining = filtered.length - slice.length;
       if (remaining > 0) {
